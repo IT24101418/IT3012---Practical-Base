@@ -1,5 +1,6 @@
 # agent.py
 import random
+import heapq
 from collections import deque
 
 class GreedyGridAgent:
@@ -56,6 +57,10 @@ class ModelBasedAgent:
 
 class SearchAgent:
 
+    def __init__(self):
+        self.plan = []
+        self.active_algo = "UCS"
+
     def bfs_search(self, start_pos, goal_pos, walls, grid_size):
 
         width, height = grid_size
@@ -71,7 +76,7 @@ class SearchAgent:
         queue = deque()
         queue.append((start_pos, []))
 
-        visited = {start_pos}
+        reached = {start_pos}
 
         while queue:
 
@@ -91,10 +96,10 @@ class SearchAgent:
                     0 <= nx < width
                     and 0 <= ny < height
                     and new_pos not in walls
-                    and new_pos not in visited
+                    and new_pos not in reached
                 ):
 
-                    visited.add(new_pos)
+                    reached.add(new_pos)
 
                     queue.append(
                         (
@@ -104,3 +109,184 @@ class SearchAgent:
                     )
 
         return []
+
+    def dfs_search(self, start_pos, goal_pos, walls, grid_size):
+
+        width, height = grid_size
+        walls = set(walls)
+
+        directions = [
+            ("Up", (0, 1)),
+            ("Down", (0, -1)),
+            ("Left", (-1, 0)),
+            ("Right", (1, 0))
+        ]
+
+        stack = []
+        stack.append((start_pos, []))
+
+        reached = {start_pos}
+
+        while stack:
+
+            current, path = stack.pop()
+
+            if current == goal_pos:
+                return path
+
+            for action, (dx, dy) in directions:
+
+                nx = current[0] + dx
+                ny = current[1] + dy
+
+                new_pos = (nx, ny)
+
+                if (
+                    0 <= nx < width
+                    and 0 <= ny < height
+                    and new_pos not in walls
+                    and new_pos not in reached
+                ):
+
+                    reached.add(new_pos)
+
+                    stack.append(
+                        (
+                            new_pos,
+                            path + [action]
+                        )
+                    )
+
+        return []
+
+    def ucs_search(self, start_pos, goal_pos, walls, grid_size):
+
+        import heapq
+
+        width, height = grid_size
+        walls = set(walls)
+
+        directions = [
+            ("Up", (0, 1)),
+            ("Down", (0, -1)),
+            ("Left", (-1, 0)),
+            ("Right", (1, 0))
+        ]
+
+        priority_queue = []
+
+        heapq.heappush(
+            priority_queue,
+            (0, start_pos, [])
+        )
+
+        reached = set()
+
+        while priority_queue:
+
+            cost, current, path = heapq.heappop(priority_queue)
+
+            if current in reached:
+                continue
+
+            reached.add(current)
+
+            if current == goal_pos:
+                return path
+
+            for action, (dx, dy) in directions:
+
+                nx = current[0] + dx
+                ny = current[1] + dy
+
+                new_pos = (nx, ny)
+
+                if (
+                    0 <= nx < width
+                    and 0 <= ny < height
+                    and new_pos not in walls
+                    and new_pos not in reached
+                ):
+
+                    new_cost = cost + 1
+
+                    heapq.heappush(
+                        priority_queue,
+                        (
+                            new_cost,
+                            new_pos,
+                            path + [action]
+                        )
+                    )
+
+        return []
+
+    def find_path(self, start_pos, goal_pos, walls, grid_size):
+
+        if self.active_algo == "BFS":
+
+            return self.bfs_search(
+                start_pos,
+                goal_pos,
+                walls,
+                grid_size
+            )
+
+        elif self.active_algo == "DFS":
+
+            return self.dfs_search(
+                start_pos,
+                goal_pos,
+                walls,
+                grid_size
+            )
+
+        elif self.active_algo == "UCS":
+
+            return self.ucs_search(
+                start_pos,
+                goal_pos,
+                walls,
+                grid_size
+            )
+
+        return []
+
+    def sense_and_act(self, percept):
+
+        if percept["food_here"]:
+            return "Eat"
+
+        if not self.plan:
+
+            start_pos = percept["position"]
+
+            all_food = percept["all_food"]
+
+            walls = percept["walls"]
+
+            grid_size = percept["grid_size"]
+
+            if not all_food:
+                return "Stay"
+
+            closest_food = min(
+                all_food,
+                key=lambda food: (
+                    abs(food[0] - start_pos[0])
+                    + abs(food[1] - start_pos[1])
+                )
+            )
+
+            self.plan = self.find_path(
+                start_pos,
+                closest_food,
+                walls,
+                grid_size
+            )
+
+        if self.plan:
+
+            return self.plan.pop(0)
+
+        return "Stay"
