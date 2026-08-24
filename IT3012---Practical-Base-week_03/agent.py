@@ -60,7 +60,7 @@ class SearchAgent:
 
     def __init__(self):
         self.plan = []
-        self.active_algo = "UCS"
+        self.active_algo = "AStar"
 
     def manhattan_distance(self, pos, goal):
         return abs(pos[0] - goal[0]) + abs(pos[1] - goal[1])
@@ -231,6 +231,87 @@ class SearchAgent:
 
         return []
 
+    def astar_search(self, start_pos, goal_pos, walls, grid_size, heuristic_type='manhattan'):
+
+        width, height = grid_size
+        walls = set(walls)
+
+        directions = [
+            ("Up", (0, 1)),
+            ("Down", (0, -1)),
+            ("Left", (-1, 0)),
+            ("Right", (1, 0))
+        ]
+
+        priority_queue = []
+
+        if heuristic_type == "euclidean":
+            h = self.euclidean_distance(start_pos, goal_pos)
+        else:
+            h = self.manhattan_distance(start_pos, goal_pos)
+
+        heapq.heappush(
+            priority_queue,
+            (h, 0, start_pos, [])
+        )
+
+        reached_states = set()
+
+        while priority_queue:
+
+            f_cost, g_cost, current_pos, path_taken = heapq.heappop(
+                priority_queue
+            )
+
+            if current_pos == goal_pos:
+                return path_taken
+
+            if current_pos in reached_states:
+                continue
+
+            reached_states.add(current_pos)
+
+            for action, (dx, dy) in directions:
+
+                nx = current_pos[0] + dx
+                ny = current_pos[1] + dy
+
+                new_pos = (nx, ny)
+
+                if (
+                    0 <= nx < width
+                    and 0 <= ny < height
+                    and new_pos not in walls
+                    and new_pos not in reached_states
+                ):
+
+                    new_g = g_cost + 1
+
+                    if heuristic_type == "euclidean":
+                        new_h = self.euclidean_distance(
+                            new_pos,
+                            goal_pos
+                        )
+                    else:
+                        new_h = self.manhattan_distance(
+                            new_pos,
+                            goal_pos
+                        )
+
+                    new_f = new_g + new_h
+
+                    heapq.heappush(
+                        priority_queue,
+                        (
+                            new_f,
+                            new_g,
+                            new_pos,
+                            path_taken + [action]
+                        )
+                    )
+
+        return []
+
     def find_path(self, start_pos, goal_pos, walls, grid_size):
 
         if self.active_algo == "BFS":
@@ -254,6 +335,15 @@ class SearchAgent:
         elif self.active_algo == "UCS":
 
             return self.ucs_search(
+                start_pos,
+                goal_pos,
+                walls,
+                grid_size
+            )
+
+        elif self.active_algo == "AStar":
+
+            return self.astar_search(
                 start_pos,
                 goal_pos,
                 walls,
@@ -300,8 +390,3 @@ class SearchAgent:
             return self.plan.pop(0)
 
         return "Stay"
-
-agent = SearchAgent()
-
-print(agent.manhattan_distance((0, 0), (3, 4)))
-print(agent.euclidean_distance((0, 0), (3, 4)))
